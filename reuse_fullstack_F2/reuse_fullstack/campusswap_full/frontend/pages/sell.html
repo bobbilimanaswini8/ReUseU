@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ReuseU — List an Item</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/components.css">
+  <style>
+    .sell-layout { display:grid; grid-template-columns:420px 1fr; gap:2rem; align-items:start; }
+    .form-card { background:var(--white); border:1px solid var(--border); border-top:4px solid var(--navy-700); border-radius:var(--radius-md); padding:1.75rem; position:sticky; top:80px; box-shadow:var(--shadow-md); }
+    .form-card .fc-title { font-family:'Playfair Display',serif; font-size:1.15rem; color:var(--navy-900); margin-bottom:1.5rem; padding-bottom:0.75rem; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:0.5rem; }
+    @media(max-width:900px){.sell-layout{grid-template-columns:1fr;}.form-card{position:static;}}
+  </style>
+</head>
+<body>
+<div class="bg-ambient"></div>
+<nav class="navbar">
+  <div class="container">
+    <div class="navbar-inner">
+      <a href="choice.html" class="nav-logo"><span class="logo-icon">📚</span><span class="logo-text">ReuseU</span></a>
+      <div class="nav-right">
+        <div class="nav-user">Seller: <strong id="navRoll">…</strong></div>
+        <a href="buy.html" class="btn btn-ghost btn-sm">🛒 Browse Items</a>
+        <button class="btn btn-ghost btn-sm" onclick="doLogout()">Sign Out</button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<div class="page-content">
+  <div class="container">
+    <div class="section-hd anim-in">
+      <h2>List an Item for Sale</h2>
+      <a href="choice.html" class="btn btn-outline btn-sm">← Back to Portal</a>
+    </div>
+    <div class="sell-layout">
+      <div class="form-card anim-in anim-delay-1">
+        <div class="fc-title">📋 New Listing Form</div>
+        <div class="form-group"><label>Item Name</label><input type="text" id="fName" placeholder="e.g. Engineering Physics Vol. 1" maxlength="120"></div>
+        <div class="form-group"><label>Category</label><select id="fCat"></select></div>
+        <div class="form-group"><label>Description</label><textarea id="fDesc" placeholder="Mention edition, subject, condition notes…"></textarea></div>
+        <div class="form-group">
+  <label>Upload Item Image</label>
+  <input type="file" id="fImage" accept="image/*" onchange="previewImage(event)">
+  <img id="preview" style="margin-top:10px; max-width:100%; display:none; border-radius:8px;" />
+</div>
+        <div class="form-row">
+
+          <div class="form-group"><label>Price (₹)</label><input type="number" id="fPrice" placeholder="0" min="0"></div>
+          <div class="form-group"><label>Condition</label><select id="fCond"><option value="">— Select —</option><option>New</option><option>Good</option><option>Fair</option></select></div>
+        </div>
+        <div class="form-group"><label>Your Contact</label><input type="text" id="fContact" placeholder="Phone number or email address"><div class="form-hint">Shown to interested buyers</div></div>
+        <button class="btn btn-primary btn-full" id="submitBtn" onclick="submitItem()">Submit Listing</button>
+        <p class="error-msg" id="formErr"></p>
+      </div>
+
+      <div class="anim-in anim-delay-2">
+        <div class="section-hd" style="border-bottom-width:1px;border-color:var(--border);">
+          <h3 style="font-size:1.05rem;font-family:'Playfair Display',serif;">Your Active Listings</h3>
+          <span id="myCount" class="badge badge-cyan"></span>
+        </div>
+        <div id="myItemsGrid" class="items-grid"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal-box">
+    <div class="modal-header"><h3>Edit Listing</h3><button class="modal-close" onclick="closeModal('editModal')">×</button></div>
+    <input type="hidden" id="eId">
+    <div class="form-group"><label>Item Name</label><input type="text" id="eName" maxlength="120"></div>
+    <div class="form-group"><label>Category</label><select id="eCat"></select></div>
+    <div class="form-group"><label>Description</label><textarea id="eDesc"></textarea></div>
+    <div class="form-row">
+      <div class="form-group"><label>Price (₹)</label><input type="number" id="ePrice" min="0"></div>
+      <div class="form-group"><label>Condition</label><select id="eCond"><option>New</option><option>Good</option><option>Fair</option></select></div>
+    </div>
+    <div class="form-group"><label>Contact</label><input type="text" id="eContact"></div>
+    <button class="btn btn-primary btn-full" id="saveBtn" onclick="saveEdit()">Save Changes</button>
+    <p class="error-msg" id="editErr"></p>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="../js/api.js"></script>
+<script src="../js/items.js"></script>
+<script>
+  let currentUser = null;
+
+  (async () => {
+    currentUser = await requireAuth('student');
+    if (!currentUser) return;
+    document.getElementById('navRoll').textContent = currentUser.roll_no;
+    populateCatSelect('fCat');
+    populateCatSelect('eCat');
+    await renderMyItems();
+  })();
+
+  async function renderMyItems() {
+    const res = await API.getMyItems();
+    const grid  = document.getElementById('myItemsGrid');
+    const count = document.getElementById('myCount');
+    if (!res.success) { grid.innerHTML = `<p style="color:var(--red);">${res.message}</p>`; return; }
+    const items = res.data;
+    count.textContent = `${items.length} listing${items.length !== 1 ? 's' : ''}`;
+    if (!items.length) {
+      grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="es-icon">📋</div><h3>No listings yet</h3><p>Complete the form to post your first item</p></div>`;
+      return;
+    }
+    grid.innerHTML = items.map(i => renderItemCard(i, 'owner')).join('');
+  }
+
+  async function submitItem() {
+    const name = document.getElementById('fName').value.trim();
+    const cat  = document.getElementById('fCat').value;
+    const desc = document.getElementById('fDesc').value.trim();
+    const price = document.getElementById('fPrice').value;
+    const cond = document.getElementById('fCond').value;
+    const contact = document.getElementById('fContact').value.trim();
+    const image = document.getElementById('fImage').files[0];
+    const err = document.getElementById('formErr');
+    const btn = document.getElementById('submitBtn');
+
+    if (!name || !cat || !desc || price === '' || !cond || !contact) { err.textContent = 'All fields are required.'; return; }
+    btn.textContent = 'Submitting…'; btn.disabled = true;
+    // const res = await API.addItem({ name, category: cat, description: desc, price: Number(price), condition: cond, contact });
+    const formData = new FormData();
+formData.append("name", name);
+formData.append("category", cat);
+formData.append("description", desc);
+formData.append("price", price);
+formData.append("condition", cond);
+formData.append("contact", contact);
+if (image) formData.append("image", image);
+
+const res = await fetch("http://127.0.0.1:5000/api/items", {
+  method: "POST",
+  body: formData,
+  credentials: "include"
+});
+
+const data = await res.json();
+    btn.textContent = 'Submit Listing'; btn.disabled = false;
+
+    if (data.success) {
+      ['fName','fCat','fDesc','fPrice','fContact'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('fCat').value = '';
+      document.getElementById('fCond').value = '';
+      err.textContent = '';
+      showToast('Listing submitted successfully.', 'success');
+      await renderMyItems();
+    } else {
+      err.textContent = data.message;
+    }
+  }
+
+  async function notifySold(id) {
+    const res = await API.notifySold(id);
+    if (res.success) { showToast('Administrator notified. Awaiting confirmation.', 'info'); await renderMyItems(); }
+    else showToast(res.message, 'error');
+  }
+
+  let editingItem = null;
+  function openEditModal(id) {
+    // Find from rendered data — re-fetch for safety
+    API.getMyItems().then(res => {
+      editingItem = res.data?.find(i => i.id === id);
+      if (!editingItem || editingItem.status === 'sold') return;
+      document.getElementById('eId').value = id;
+      document.getElementById('eName').value = editingItem.name;
+      document.getElementById('eDesc').value = editingItem.description;
+      document.getElementById('ePrice').value = editingItem.price;
+      document.getElementById('eContact').value = editingItem.contact;
+      populateCatSelect('eCat', editingItem.category);
+      document.getElementById('eCond').value = editingItem.cond;
+      document.getElementById('editErr').textContent = '';
+      openModal('editModal');
+    });
+  }
+
+  async function saveEdit() {
+    const id   = Number(document.getElementById('eId').value);
+    const name = document.getElementById('eName').value.trim();
+    const err  = document.getElementById('editErr');
+    const btn  = document.getElementById('saveBtn');
+    if (!name) { err.textContent = 'Item name cannot be empty.'; return; }
+    btn.textContent = 'Saving…'; btn.disabled = true;
+    const res = await API.editItem(id, {
+      name,
+      category:    document.getElementById('eCat').value,
+      description: document.getElementById('eDesc').value.trim(),
+      price:       Number(document.getElementById('ePrice').value),
+      condition:   document.getElementById('eCond').value,
+      contact:     document.getElementById('eContact').value.trim()
+    });
+    btn.textContent = 'Save Changes'; btn.disabled = false;
+    if (res.success) { closeModal('editModal'); showToast('Listing updated successfully.', 'success'); await renderMyItems(); }
+    else err.textContent = res.message;
+  }
+  function previewImage(event) {
+  const file = event.target.files[0];
+  const preview = document.getElementById('preview');
+
+  if (file) {
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = 'block';
+  } else {
+    preview.style.display = 'none';
+  }
+}
+</script>
+</body>
+</html>

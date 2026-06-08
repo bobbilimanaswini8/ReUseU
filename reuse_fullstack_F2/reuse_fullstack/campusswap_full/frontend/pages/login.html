@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ReuseU — Login</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    body { display:flex; align-items:center; justify-content:center; min-height:100vh; padding:1.5rem; }
+    .login-wrapper { width:100%; max-width:460px; position:relative; z-index:1; }
+    .login-banner { background:var(--navy-900); border-radius:var(--radius-lg) var(--radius-lg) 0 0; padding:2.25rem 2rem 1.75rem; text-align:center; border-bottom:3px solid var(--gold); animation:fadeInUp 0.4s ease both; }
+    .login-banner .banner-crest { width:62px; height:62px; background:rgba(201,168,76,0.12); border:2px solid var(--gold); border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:1.7rem; margin-bottom:1rem; }
+    .login-banner h1 { font-family:'Playfair Display',serif; font-size:1.7rem; color:var(--white); margin-bottom:0.25rem; }
+    .login-banner p { color:var(--navy-200); font-size:0.82rem; }
+    .login-card { background:var(--white); border:1px solid var(--border); border-top:none; border-radius:0 0 var(--radius-lg) var(--radius-lg); padding:2rem; box-shadow:var(--shadow-lg); animation:fadeInUp 0.4s ease 0.08s both; }
+    .tab-row { display:flex; background:var(--off-white); border:1px solid var(--border); border-radius:var(--radius-sm); padding:4px; gap:4px; margin-bottom:1.75rem; }
+    .tab-btn { flex:1; padding:0.55rem; border:none; border-radius:4px; background:transparent; color:var(--text3); font-family:'Source Sans 3',sans-serif; font-size:0.83rem; font-weight:700; cursor:pointer; transition:all 0.18s; text-transform:uppercase; letter-spacing:0.01em; }
+    .tab-btn.active { background:var(--navy-800); color:var(--white); }
+    .tab-btn.admin-tab.active { background:var(--navy-600); }
+    .form-panel { display:none; }
+    .form-panel.active { display:block; }
+    .login-footer { margin-top:1.5rem; text-align:center; font-size:0.78rem; color:var(--text3); animation:fadeInUp 0.4s ease 0.16s both; }
+    .login-footer strong { color:var(--navy-600); }
+  </style>
+</head>
+<body>
+<div class="bg-ambient"></div>
+<div class="login-wrapper">
+  <div class="login-banner">
+    <div class="banner-crest">📚</div>
+    <h1>ReuseU</h1>
+    <p>Secure Campus Marketplace for Academic Materials</p>
+  </div>
+  <div class="login-card">
+    <div class="tab-row">
+      <button class="tab-btn active" id="tabStudent" onclick="switchTab('student')"> Student Login</button>
+      <button class="tab-btn admin-tab" id="tabAdmin" onclick="switchTab('admin')">Admin Login</button>
+    </div>
+    <div class="form-panel active" id="panelStudent">
+      <div class="form-group">
+        <label>Roll Number</label>
+        <input type="text" id="rollNo" placeholder="e.g. CS2024001" maxlength="20" autocomplete="off">
+        <div class="form-hint">Must be alphanumeric — letters and numbers only</div>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="rollPass" placeholder="Enter your roll number as password">
+        <div class="form-hint">Your password is the same as your roll number</div>
+      </div>
+      <button class="btn btn-primary btn-full btn-lg" id="studentBtn" onclick="studentLogin()">Login to Campus Portal</button>
+
+    </div>
+    <div class="form-panel" id="panelAdmin">
+      <div class="form-group">
+        <label>Admin Username</label>
+        <input type="text" id="adminUser" placeholder="admin" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label>Admin Password</label>
+        <input type="password" id="adminPass" placeholder="••••••••">
+      </div>
+      <button class="btn btn-full btn-lg" id="adminBtn" style="background:var(--navy-600);color:var(--white);border-color:var(--navy-600);" onclick="adminLogin()">Login as Administrator</button>
+    </div>
+    <p class="error-msg" id="loginErr" style="text-align:center;"></p>
+  </div>
+  <p class ="login-footer">© 2024 ReuseU-Campus Student Marketplace</p>
+</div>
+
+<div id="toast"></div>
+<script src="../js/api.js"></script>
+<script>
+  function switchTab(tab) {
+    document.getElementById('tabStudent').classList.toggle('active', tab==='student');
+    document.getElementById('tabAdmin').classList.toggle('active', tab==='admin');
+    document.getElementById('panelStudent').classList.toggle('active', tab==='student');
+    document.getElementById('panelAdmin').classList.toggle('active', tab==='admin');
+    document.getElementById('loginErr').textContent = '';
+  }
+
+
+  async function studentLogin() {
+  const roll = document.getElementById('rollNo').value.trim().toUpperCase();
+  const pass = document.getElementById('rollPass').value.trim().toUpperCase();
+  const err  = document.getElementById('loginErr');
+  const btn  = document.getElementById('studentBtn');
+
+  err.textContent = '';
+
+  if (!roll || !pass) {
+    err.textContent = 'Please enter your roll number and password.';
+    return;
+  }
+
+  btn.textContent = 'Logging in…';
+  btn.disabled = true;
+
+  const res = await API.studentLogin(roll, pass);
+
+  btn.textContent = 'Login to Campus Portal';
+  btn.disabled = false;
+
+  console.log(res);
+
+  // if (res && res.success) {
+  //   window.location.href = 'choice.html';
+  // } else {
+  //   err.textContent = res.message || 'Login failed';
+  // }
+  if (res && res.success) {
+  alert("Login success! Redirecting...");
+  window.location.href = 'choice.html';
+} else {
+  err.textContent = res.message || 'Login failed';
+}
+}
+async function adminLogin() {
+  const username = document.getElementById('adminUser').value.trim();
+  const password = document.getElementById('adminPass').value.trim();
+  const err = document.getElementById('loginErr');
+  const btn = document.getElementById('adminBtn');
+
+  err.textContent = '';
+
+  if (!username || !password) {
+    err.textContent = 'Please enter admin credentials.';
+    return;
+  }
+
+  btn.textContent = 'Logging in…';
+  btn.disabled = true;
+
+  const res = await API.adminLogin(username, password);
+
+  btn.textContent = 'Login as Administrator';
+  btn.disabled = false;
+
+  console.log(res);
+
+  if (res && res.success) {
+    alert("Admin login success!");
+    window.location.href = './admin.html';   // ✅ redirect to admin page
+  } else {
+    err.textContent = res.message || 'Admin login failed';
+  }
+}
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      if (document.getElementById('panelStudent').classList.contains('active')) studentLogin();
+      else adminLogin();
+    }
+  });
+</script>
+</body>
+</html>

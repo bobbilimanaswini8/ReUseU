@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ReuseU — Administrator Panel</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/components.css">
+  <style>
+    .admin-tabbar { display:flex; gap:0; margin-bottom:1.75rem; border:1px solid var(--border); border-radius:var(--radius-sm); overflow:hidden; }
+    .atab { flex:1; padding:0.65rem 1rem; border:none; background:var(--white); color:var(--text2); font-family:'Source Sans 3',sans-serif; font-size:0.82rem; font-weight:700; cursor:pointer; transition:all 0.18s; border-right:1px solid var(--border); text-transform:uppercase; letter-spacing:0.05em; }
+    .atab:last-child { border-right:none; }
+    .atab:hover { background:var(--navy-50); color:var(--navy-700); }
+    .atab.active { background:var(--navy-800); color:var(--white); }
+    .atab .ndot { display:inline-block; width:7px; height:7px; background:var(--red); border-radius:50%; margin-left:5px; vertical-align:middle; }
+    .admin-section { display:none; }
+    .admin-section.active { display:block; }
+    .summary-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(165px,1fr)); gap:1rem; margin-bottom:1.75rem; }
+    .summary-card { background:var(--white); border:1px solid var(--border); border-top:3px solid var(--navy-600); border-radius:var(--radius-md); padding:1.2rem 1.3rem; box-shadow:var(--shadow-sm); }
+    .summary-card .sc-label { font-size:0.7rem; color:var(--text3); text-transform:uppercase; letter-spacing:0.08em; font-weight:700; margin-bottom:0.4rem; }
+    .summary-card .sc-val { font-family:'Playfair Display',serif; font-size:1.9rem; font-weight:700; color:var(--navy-800); }
+    .admin-badge { display:inline-flex; align-items:center; gap:0.4rem; background:var(--gold); color:var(--navy-900); border-radius:4px; padding:0.2rem 0.75rem; font-size:0.72rem; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; }
+  </style>
+</head>
+<body>
+<div class="bg-ambient"></div>
+<nav class="navbar">
+  <div class="container">
+    <div class="navbar-inner">
+      <a href="#" class="nav-logo"><span class="logo-icon">📚</span><span class="logo-text">ReuseU</span></a>
+      <div class="nav-right">
+        <span class="admin-badge">⚙ Administrator</span>
+        <button class="btn btn-ghost btn-sm" onclick="doLogout()">Sign Out</button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<div class="page-content">
+  <div class="container">
+    <div class="section-hd anim-in"><h2>Administrator Control Panel</h2></div>
+    <div class="summary-grid anim-in anim-delay-1" id="summaryGrid"><div class="summary-card"><div class="sc-label">Loading…</div><div class="sc-val">—</div></div></div>
+
+    <div class="admin-tabbar anim-in anim-delay-2">
+      <button class="atab active" id="atab-listings" onclick="switchTab('listings')">📋 All Listings</button>
+      <button class="atab" id="atab-notifications" onclick="switchTab('notifications')">🔔 Sold Notifications <span class="ndot" id="notifDot" style="display:none;"></span></button>
+      <button class="atab" id="atab-users" onclick="switchTab('users')">👥 Registered Users</button>
+    </div>
+
+    <!-- LISTINGS -->
+    <div class="admin-section active" id="section-listings">
+      <div class="search-bar">
+        <input type="text" id="adminSearch" placeholder="Search by item name or seller roll number…">
+        <select id="adminStatusFilter"><option value="">All Status</option><option value="available">Available</option><option value="pending-sold">Pending Sold</option><option value="sold">Sold</option></select>
+        <select id="adminCatFilter"><option value="">All Categories</option></select>
+        <button class="btn btn-outline btn-sm" onclick="loadListings()">🔍 Search</button>
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th>#</th><th>Image</th><th>Item Name</th><th>Category</th><th>Seller</th><th>Price</th><th>Condition</th><th>Status</th><th>Date Listed</th><th>Action</th></tr></thead>
+        <tbody id="listingsBody"><tr><td colspan="9" style="text-align:center;padding:2rem;color:var(--text3);">Loading…</td></tr></tbody></table>
+      </div>
+    </div>
+
+    <!-- NOTIFICATIONS -->
+    <div class="admin-section" id="section-notifications">
+      <div id="notifContent"><p style="color:var(--text3);padding:2rem;text-align:center;">Loading…</p></div>
+    </div>
+
+    <!-- USERS -->
+    <div class="admin-section" id="section-users">
+      <div class="table-wrap">
+        <table><thead><tr><th>Roll Number</th><th>Registered</th><th>Total Listed</th><th>Sold</th><th>Available</th><th>Pending</th></tr></thead>
+        <tbody id="usersBody"><tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text3);">Loading…</td></tr></tbody></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Admin Edit Modal -->
+<div class="modal-overlay" id="adminEditModal">
+  <div class="modal-box">
+    <div class="modal-header"><h3>Manage Listing</h3><button class="modal-close" onclick="closeModal('adminEditModal')">×</button></div>
+    <input type="hidden" id="aeId">
+    <div class="form-group"><label>Item Name</label><input type="text" id="aeName"></div>
+    <div class="form-group"><label>Category</label><select id="aeCat"></select></div>
+    <div class="form-group"><label>Description</label><textarea id="aeDesc"></textarea></div>
+    <div class="form-row">
+      <div class="form-group"><label>Price (₹)</label><input type="number" id="aePrice" min="0"></div>
+      <div class="form-group"><label>Condition</label><select id="aeCond"><option>New</option><option>Good</option><option>Fair</option></select></div>
+    </div>
+    <div class="form-group"><label>Status</label>
+      <select id="aeStatus"><option value="available">Available</option><option value="pending-sold">Pending Sold</option><option value="sold">Sold</option></select>
+    </div>
+    <div style="display:flex;gap:0.75rem;margin-top:0.75rem;">
+      <button class="btn btn-primary btn-full" id="saveAdminBtn" onclick="saveAdminEdit()">Save Changes</button>
+      <button class="btn btn-danger" style="flex-shrink:0;" id="delBtn" onclick="deleteItem()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="../js/api.js"></script>
+<script src="../js/items.js"></script>
+<script>
+  const CATS = ["Textbooks","Lab Equipment","Calculators","Notes & Study Material","Stationery","Electronics","Lab Aprons & Safety Gear","Other"];
+  const acf = document.getElementById('adminCatFilter');
+  CATS.forEach(c => { const o = document.createElement('option'); o.value=c; o.textContent=c; acf.appendChild(o); });
+
+  // Populate edit modal selects
+  const aeCat = document.getElementById('aeCat');
+  CATS.forEach(c => { const o = document.createElement('option'); o.value=c; o.textContent=c; aeCat.appendChild(o); });
+
+  function switchTab(tab) {
+    document.querySelectorAll('.atab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.admin-section').forEach(s => s.classList.remove('active'));
+    document.getElementById(`atab-${tab}`).classList.add('active');
+    document.getElementById(`section-${tab}`).classList.add('active');
+    if (tab === 'notifications') loadNotifications();
+    if (tab === 'users') loadUsers();
+  }
+
+  async function loadSummary() {
+    const res = await API.adminSummary();
+    if (!res.success) return;
+    const d = res.data;
+    document.getElementById('summaryGrid').innerHTML = `
+      <div class="summary-card"><div class="sc-label">Total Listings</div><div class="sc-val">${d.total_listings}</div></div>
+      <div class="summary-card"><div class="sc-label">Available</div><div class="sc-val" style="color:var(--green);">${d.available}</div></div>
+      <div class="summary-card"><div class="sc-label">Sold</div><div class="sc-val" style="color:var(--gray-400);">${d.sold}</div></div>
+      <div class="summary-card"><div class="sc-label">Pending Sold</div><div class="sc-val" style="color:var(--amber);">${d.pending_sold}</div></div>
+      <div class="summary-card"><div class="sc-label">Unique Sellers</div><div class="sc-val" style="color:var(--navy-500);">${d.unique_sellers}</div></div>
+      <div class="summary-card"><div class="sc-label">Pending Notifs</div><div class="sc-val" style="color:var(--red);">${d.pending_notifs}</div></div>`;
+    document.getElementById('notifDot').style.display = d.pending_notifs > 0 ? 'inline-block' : 'none';
+  }
+
+  async function loadListings() {
+    const q = document.getElementById('adminSearch').value;
+    const status = document.getElementById('adminStatusFilter').value;
+    const cat = document.getElementById('adminCatFilter').value;
+    const res = await API.adminGetItems({ q, status, category: cat });
+    const body = document.getElementById('listingsBody');
+    if (!res.success) { body.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--red);padding:1.5rem;">${res.message}</td></tr>`; return; }
+    if (!res.data.length) { body.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--text3);padding:2rem;">No listings found</td></tr>`; return; }
+    // body.innerHTML = res.data.map((item, idx) => `<tr>
+    //   <td style="color:var(--text3);font-size:0.8rem;">${idx+1}</td>
+    //   <td><strong style="color:var(--navy-900);">${escHtml(item.name)}</strong></td>
+    body.innerHTML = res.data.map((item, idx) => `<tr>
+  <td style="color:var(--text3);font-size:0.8rem;">${idx+1}</td>
+
+  <td>
+    ${item.image ? `<img src="http://127.0.0.1:5000/uploads/${item.image}" 
+    style="width:50px;height:50px;object-fit:cover;border-radius:6px;">` : '—'}
+  </td>
+
+  <td><strong style="color:var(--navy-900);">${escHtml(item.name)}</strong></td>
+      <td style="color:var(--text2);font-size:0.82rem;">${escHtml(item.category)}</td>
+      <td style="color:var(--navy-600);font-weight:600;">${escHtml(item.seller)}</td>
+      <td style="font-family:'Playfair Display',serif;font-weight:700;color:var(--navy-700);">₹${Number(item.price).toLocaleString('en-IN')}</td>
+      <td><span class="badge badge-${item.cond==='New'?'green':item.cond==='Good'?'cyan':'amber'}">${item.cond}</span></td>
+      <td>${statusBadge(item.status)}</td>
+      <td style="font-size:0.75rem;color:var(--text3);">${formatDate(item.created_at)}</td>
+      <td><button class="btn btn-outline btn-sm" onclick="openAdminEditModal(${item.id}, ${JSON.stringify(item).replace(/"/g,'&quot;')})">Manage</button></td>
+    </tr>`).join('');
+  }
+
+  function openAdminEditModal(id, item) {
+    if (typeof item === 'string') item = JSON.parse(item.replace(/&quot;/g,'"'));
+    document.getElementById('aeId').value = id;
+    document.getElementById('aeName').value = item.name;
+    document.getElementById('aeDesc').value = item.description;
+    document.getElementById('aePrice').value = item.price;
+    document.getElementById('aeCond').value = item.cond;
+    document.getElementById('aeStatus').value = item.status;
+    document.getElementById('aeCat').value = item.category;
+    openModal('adminEditModal');
+  }
+
+  async function saveAdminEdit() {
+    const id  = Number(document.getElementById('aeId').value);
+    const btn = document.getElementById('saveAdminBtn');
+    btn.textContent = 'Saving…'; btn.disabled = true;
+    const res = await API.adminEditItem(id, {
+      name:        document.getElementById('aeName').value.trim(),
+      category:    document.getElementById('aeCat').value,
+      description: document.getElementById('aeDesc').value.trim(),
+      price:       Number(document.getElementById('aePrice').value),
+      condition:   document.getElementById('aeCond').value,
+      status:      document.getElementById('aeStatus').value
+    });
+    btn.textContent = 'Save Changes'; btn.disabled = false;
+    if (res.success) { closeModal('adminEditModal'); showToast('Listing updated.', 'info'); await Promise.all([loadListings(), loadSummary()]); }
+    else showToast(res.message, 'error');
+  }
+
+  async function deleteItem() {
+    const id = Number(document.getElementById('aeId').value);
+    if (!confirm('Permanently delete this listing? This cannot be undone.')) return;
+    const btn = document.getElementById('delBtn');
+    btn.textContent = 'Deleting…'; btn.disabled = true;
+    const res = await API.adminDeleteItem(id);
+    btn.textContent = 'Delete'; btn.disabled = false;
+    if (res.success) { closeModal('adminEditModal'); showToast('Listing permanently deleted.', 'error'); await Promise.all([loadListings(), loadSummary()]); }
+    else showToast(res.message, 'error');
+  }
+
+  async function loadNotifications() {
+    const res = await API.adminGetNotifications();
+    const el = document.getElementById('notifContent');
+    if (!res.success) { el.innerHTML = `<p style="color:var(--red);">${res.message}</p>`; return; }
+    const pending  = res.data.filter(n => !n.resolved);
+    const resolved = res.data.filter(n =>  n.resolved);
+    let html = '';
+    if (!res.data.length) html = `<div class="empty-state"><div class="es-icon">📭</div><h3>No notifications</h3><p>Students will notify you here when items are sold</p></div>`;
+    if (pending.length) {
+      html += `<h3 style="font-size:0.9rem;color:var(--amber);margin-bottom:1rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;">⏳ Awaiting Approval — ${pending.length}</h3>`;
+      html += pending.map(n => `<div class="notify-card">
+        <div class="nc-title">${escHtml(n.item_name)}</div>
+        <div class="nc-meta">Reported by <strong style="color:var(--navy-600);">${escHtml(n.seller)}</strong> &nbsp;·&nbsp; ${formatDate(n.created_at)}</div>
+        <div class="nc-actions">
+          <button class="btn btn-success btn-sm" onclick="resolveNotif(${n.id},'confirmed')">✔ Confirm Sold</button>
+          <button class="btn btn-danger btn-sm" onclick="resolveNotif(${n.id},'rejected')">✘ Reject</button>
+        </div>
+      </div>`).join('');
+    }
+    if (resolved.length) {
+      html += `<h3 style="font-size:0.9rem;color:var(--text3);margin:1.5rem 0 1rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;">✅ Resolved — ${resolved.length}</h3>`;
+      html += resolved.map(n => `<div class="notify-card resolved">
+        <div class="nc-title">${escHtml(n.item_name)}</div>
+        <div class="nc-meta">${escHtml(n.seller)} &nbsp;·&nbsp; ${formatDate(n.created_at)} &nbsp;·&nbsp; <em>${n.resolved_as}</em></div>
+      </div>`).join('');
+    }
+    el.innerHTML = html;
+  }
+
+  async function resolveNotif(id, action) {
+    const res = await API.adminResolveNotification(id, action);
+    if (res.success) { showToast(res.message, action==='confirmed'?'success':'info'); await Promise.all([loadNotifications(), loadSummary(), loadListings()]); }
+    else showToast(res.message, 'error');
+  }
+
+  async function loadUsers() {
+    const res = await API.adminGetUsers();
+    const body = document.getElementById('usersBody');
+    if (!res.success || !res.data.length) { body.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:2rem;">No users yet</td></tr>`; return; }
+    body.innerHTML = res.data.map(u => `<tr>
+      <td style="color:var(--navy-600);font-weight:700;">${escHtml(u.roll_no)}</td>
+      <td style="font-size:0.8rem;color:var(--text3);">${formatDate(u.created_at)}</td>
+      <td>${u.total_listed}</td>
+      <td style="color:var(--text3);">${u.sold || 0}</td>
+      <td style="color:var(--green);">${u.available || 0}</td>
+      <td style="color:var(--amber);">${u.pending || 0}</td>
+    </tr>`).join('');
+  }
+
+  // Search on Enter
+  document.getElementById('adminSearch').addEventListener('keydown', e => { if(e.key==='Enter') loadListings(); });
+
+  (async () => {
+    await requireAuth('admin');
+    await Promise.all([loadSummary(), loadListings()]);
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ReuseU — Browse Items</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/components.css">
+  <style>
+    .item-card img {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  border-radius: 10px;
+  margin-bottom: 10px;
+  display: block;
+}
+    .stats-row { display:flex; gap:1rem; margin-bottom:1.75rem; flex-wrap:wrap; }
+    .stat-pill { background:var(--white); border:1px solid var(--border); border-left:3px solid var(--navy-600); border-radius:var(--radius-sm); padding:0.6rem 1.1rem; font-size:0.82rem; color:var(--text2); display:flex; align-items:center; gap:0.5rem; box-shadow:var(--shadow-sm); }
+    .stat-pill strong { color:var(--navy-800); font-family:'Playfair Display',serif; font-size:1.05rem; }
+  </style>
+</head>
+<body>
+<div class="bg-ambient"></div>
+<nav class="navbar">
+  <div class="container">
+    <div class="navbar-inner">
+      <a href="choice.html" class="nav-logo"><span class="logo-icon">📚</span><span class="logo-text">ReuseU</span></a>
+      <div class="nav-right">
+        <div class="nav-user">Buyer: <strong id="navRoll">…</strong></div>
+        <a href="sell.html" class="btn btn-ghost btn-sm">🏷️ Buy/Sell item</a>
+        <button class="btn btn-ghost btn-sm" onclick="doLogout()">Sign Out</button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<div class="page-content">
+  <div class="container">
+    <div class="section-hd anim-in">
+      <h2>Browse Available Items</h2>
+      <a href="choice.html" class="btn btn-outline btn-sm">← Back to Portal</a>
+    </div>
+    <div class="stats-row anim-in anim-delay-1" id="statsRow"><div class="stat-pill">Loading…</div></div>
+    <div class="search-bar anim-in anim-delay-2">
+      <input type="text" id="searchQ" placeholder="Search items, categories, descriptions…">
+      <select id="filterCat"><option value="">All Categories</option></select>
+      <select id="filterCond"><option value="">Any Condition</option><option>New</option><option>Good</option><option>Fair</option></select>
+      <select id="filterSort"><option value="newest">Newest First</option><option value="price-asc">Price: Low → High</option><option value="price-desc">Price: High → Low</option></select>
+    </div>
+    <p id="resultCount" style="font-size:0.82rem;color:var(--text3);margin-bottom:1rem;"></p>
+    <div class="items-grid anim-in anim-delay-3" id="buyGrid"></div>
+  </div>
+</div>
+
+<!-- Contact Modal -->
+<div class="modal-overlay" id="contactModal">
+  <div class="modal-box">
+    <div class="modal-header"><h3>Seller Contact Details</h3><button class="modal-close" onclick="closeModal('contactModal')">×</button></div>
+    <div id="contactContent"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="../js/api.js"></script>
+<script src="../js/items.js?v=999"></script>
+<script>
+  let allItems = [];
+  let currentUser = null;
+
+  // Populate category filter
+  const catSel = document.getElementById('filterCat');
+  const CATS = ["Textbooks","Lab Equipment","Calculators","Notes & Study Material","Stationery","Electronics","Lab Aprons & Safety Gear","Other"];
+  CATS.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; catSel.appendChild(o); });
+
+  async function loadAndRender() {
+    const params = {
+      q:         document.getElementById('searchQ').value,
+      category:  document.getElementById('filterCat').value,
+      condition: document.getElementById('filterCond').value,
+      sort:      document.getElementById('filterSort').value,
+    };
+    const res = await API.getItems(params);
+    const grid = document.getElementById('buyGrid');
+    if (!res.success) { grid.innerHTML = `<p style="color:var(--red);">${res.message}</p>`; return; }
+    allItems = res.data;
+    document.getElementById('resultCount').textContent = allItems.length ? `Showing ${allItems.length} item${allItems.length !== 1 ? 's' : ''}` : '';
+    // grid.innerHTML = allItems.length ? allItems.map(i => renderItemCard(i, 'buyer')).join('') :
+     grid.innerHTML = allItems.length ? allItems.map(item => `
+  <div class="item-card">
+
+    ${item.image ? `
+      <img src="http://127.0.0.1:5000/uploads/${item.image}" 
+      style="width:100%; height:180px; object-fit:cover; border-radius:10px; margin-bottom:10px;">
+    ` : ''}
+
+    <div class="item-status">${statusBadge(item.status)}</div>
+    <div class="item-cat-tag">
+      ${( {"Textbooks":"📚","Lab Equipment":"🔬","Calculators":"🔢","Notes & Study Material":"📝","Stationery":"✏️","Electronics":"💻","Lab Aprons & Safety Gear":"🥼","Other":"📦"}[item.category] || '📦' )}
+      ${escHtml(item.category)}
+    </div>
+
+    <div class="item-title">${escHtml(item.name)}</div>
+    <div class="item-desc">${escHtml(item.description)}</div>
+
+    <div class="item-meta-row">
+      <span class="item-price">₹${Number(item.price).toLocaleString("en-IN")}</span>
+      ${condBadge(item.cond)}
+    </div>
+
+    <div class="item-seller-row">
+      Listed by <span>${escHtml(item.seller)}</span>
+    </div>
+
+    <div class="item-actions">
+      ${item.status === "available" ? `
+        <button class="btn btn-primary btn-sm" onclick="openContactModal(${item.id})">
+          📞 Contact Seller
+        </button>` : `<span style="font-size:0.75rem;color:var(--text3);">Not available</span>`
+      }
+    </div>
+
+  </div>
+`).join('') :
+    `<div class="empty-state" style="grid-column:1/-1"><div class="es-icon">🔍</div><h3>No items match your search</h3><p>Try different keywords or clear your filters</p></div>`;
+  }
+
+  async function loadStats() {
+    const res = await API.getStats();
+    if (!res.success) return;
+    const { total_available, min_price, active_sellers } = res.data;
+    document.getElementById('statsRow').innerHTML = `
+      <div class="stat-pill">📦 <strong>${total_available}</strong> Items Available</div>
+      <div class="stat-pill">👥 <strong>${active_sellers}</strong> Active Sellers</div>
+      <div class="stat-pill">💰 Starting from <strong>₹${Number(min_price).toLocaleString('en-IN')}</strong></div>`;
+  }
+
+  function openContactModal(id) {
+    const item = allItems.find(i => i.id === id);
+    if (!item) return;
+    const icon = {"Textbooks":"📚","Lab Equipment":"🔬","Calculators":"🔢","Notes & Study Material":"📝","Stationery":"✏️","Electronics":"💻","Lab Aprons & Safety Gear":"🥼","Other":"📦"}[item.category] || '📦';
+    document.getElementById('contactContent').innerHTML = `
+      <div style="margin-bottom:1rem;">
+        <div class="item-cat-tag" style="margin-bottom:0.6rem;">${icon} ${escHtml(item.category)}</div>
+        <h4 style="font-family:'Playfair Display',serif;font-size:1.1rem;margin-bottom:0.3rem;color:var(--navy-900);">${escHtml(item.name)}</h4>
+        <p style="font-size:0.85rem;color:var(--text2);margin-bottom:0.75rem;">${escHtml(item.description)}</p>
+        <div style="display:flex;gap:0.75rem;align-items:center;">
+          <span style="font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--navy-700);font-weight:700;">₹${Number(item.price).toLocaleString('en-IN')}</span>
+          <span class="badge badge-${item.cond==='New'?'green':item.cond==='Good'?'cyan':'amber'}">${item.cond}</span>
+        </div>
+      </div>
+      <div class="contact-block">
+        <div><span class="cl">Seller Roll Number</span><br><span class="cv">${escHtml(item.seller)}</span></div>
+        <div style="margin-top:0.75rem;"><span class="cl">Contact Information</span><br><span class="cv">${escHtml(item.contact)}</span></div>
+      </div>
+      <p style="font-size:0.77rem;color:var(--text3);margin-top:1rem;padding:0.75rem;background:var(--amber-lt);border-radius:var(--radius-sm);border:1px solid #e0c090;">
+        ⚠️ Please meet on campus in a safe, public location to complete the transaction.
+      </p>`;
+    openModal('contactModal');
+  }
+
+  // Debounced search
+  let debounceTimer;
+  ['searchQ','filterCat','filterCond','filterSort'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(loadAndRender, 300);
+    });
+  });
+
+  (async () => {
+    currentUser = await requireAuth('student');
+    if (!currentUser) return;
+    document.getElementById('navRoll').textContent = currentUser.roll_no;
+    await Promise.all([loadStats(), loadAndRender()]);
+  })();
+</script>
+</body>
+</html>

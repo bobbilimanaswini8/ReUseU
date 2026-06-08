@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CampusSwap — Select Action</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+     /* body { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; padding:1.5rem; }  */
+     body {
+  display:block;
+  min-height:100vh;
+} 
+    
+
+    .choice-wrap { width:100%; max-width:600px; margin: 0 auto; position:relative; z-index:1; }
+    .page-content {
+  padding-top: 40px;
+}
+    .choice-header { text-align:center; margin-bottom:2.5rem; animation:fadeInUp 0.4s ease both; }
+    .choice-header .ch-badge { display:inline-block; background:var(--navy-800); color:var(--navy-200); border:1px solid var(--navy-600); padding:0.25rem 1rem; border-radius:4px; font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; margin-bottom:1rem; }
+    .choice-header h2 { font-size:2rem; color:var(--navy-900); margin-bottom:0.4rem; }
+    .choice-header p { color:var(--text2); font-size:0.9rem; }
+    .choice-header p strong { color:var(--navy-600); font-weight:600; }
+    .choice-cards { display:grid;   grid-template-columns: repeat(2, 300px); /* ✅ fixed width */
+  justify-content: center; gap:1.25rem; }
+    .choice-card { background:var(--white); border:1px solid var(--border); border-top:4px solid var(--navy-300); border-radius:var(--radius-md); padding:2.25rem 1.75rem 2rem; cursor:pointer; transition:all 0.22s; text-align:center; text-decoration:none; color:inherit; display:block; box-shadow:var(--shadow-sm); animation:fadeInUp 0.4s ease both; }
+    .choice-card:nth-child(2) { animation-delay:0.08s; }
+    .choice-card:hover { text-decoration:none; transform:translateY(-3px); box-shadow:var(--shadow-md); border-top-color:var(--navy-600); }
+    .choice-card .cc-icon { font-size:2.8rem; display:block; margin-bottom:1.1rem; }
+    .choice-card h3 { font-size:1.2rem; color:var(--navy-900); margin-bottom:0.5rem; }
+    .choice-card p { font-size:0.84rem; color:var(--text2); line-height:1.6; margin-bottom:1.25rem; }
+    .choice-card .cc-cta { display:inline-block; background:var(--navy-800); color:var(--white); padding:0.45rem 1.25rem; border-radius:var(--radius-sm); font-size:0.8rem; font-weight:700; letter-spacing:0.03em; text-transform:uppercase; }
+    .choice-card:hover .cc-cta { background:var(--navy-600); }
+    .choice-footer { text-align:center; margin-top:2rem; animation:fadeInUp 0.4s ease 0.16s both; }
+    
+
+    @media (max-width:480px) { .choice-cards { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+  <div class="container">
+    <div class="navbar-inner">
+      
+      <!-- LEFT: LOGO -->
+      <a href="choice.html" class="nav-logo">
+        <span class="logo-icon">📚</span>
+        <span class="logo-text">ReuseU</span>
+      </a>
+
+      <!-- RIGHT: USER INFO -->
+      <div class="nav-right">
+        <div class="nav-user">
+          Student: <strong id="navRoll">…</strong>
+        </div>
+
+        <button class="btn btn-ghost btn-sm" onclick="doLogout()">
+          Sign Out
+        </button>
+      </div>
+
+    </div>
+  </div>
+</nav>
+<div class="bg-ambient"></div>
+<!-- <div class="choice-wrap"> -->
+ <div class="page-content"></div>
+  <div class="container"></div>
+    <div class="choice-wrap"></div>
+  <div class="choice-header">
+    <div class="ch-badge">Campus Portal</div>
+    <h2>Select Your Action</h2>
+    <p>Welcome, <strong id="greetRoll">…</strong>. What would you like to do today?</p>
+  </div>
+  <div class="choice-cards">
+    <a href="sell.html" class="choice-card">
+      <span class="cc-icon">🏷️</span>
+      <h3>List an Item for Sale</h3>
+      <p>Post used textbooks, lab equipment, calculators, notes, or any academic material you no longer need.</p>
+      <span class="cc-cta">Sell Item →</span>
+    </a>
+    <a href="buy.html" class="choice-card">
+      <span class="cc-icon">🛒</span>
+      <h3>Browse &amp; Buy Items</h3>
+      <p>Find quality used academic materials listed by fellow students at affordable prices.</p>
+      <span class="cc-cta">Browse Items →</span>
+    </a>
+  </div>
+  <div class="choice-footer">
+    <button class="btn btn-outline" onclick="doLogout()">← Sign Out</button>
+  </div>
+</div>
+<div id="toast"></div>
+<script src="../js/api.js"></script>
+<script>
+  // (async () => {
+  //   const user = await requireAuth('student');
+  //   if (user) document.getElementById('greetRoll').textContent = user.roll_no;
+  // })();
+  (async () => {
+  const user = await requireAuth('student');
+  if (user) {
+    document.getElementById('greetRoll').textContent = user.roll_no;
+    document.getElementById('navRoll').textContent = user.roll_no; // ✅ ADD THIS
+  }
+})();
+</script>
+</body>
+</html>
